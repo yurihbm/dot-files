@@ -1,6 +1,8 @@
 ---
-description: Generate or improve docs for a target file or feature.
+description: Write or improve developer docs (doc comments, README, module docs) for a file, symbol or feature
+argument-hint: "[file, symbol or feature]"
 model: haiku
+disable-model-invocation: true
 ---
 
 Create or improve developer-facing documentation for the requested scope.
@@ -8,8 +10,8 @@ Create or improve developer-facing documentation for the requested scope.
 Target scope:
 
 - Use the user message to identify the primary target (file path, symbol, or feature).
+- Read the files named in the message, whether attached or written as paths or `@file` references.
 - If no target is specified, assume documentation is wanted for uncommitted changes.
-- If `@file` references are present, prioritize those files.
 
 Documentation requirements:
 
@@ -18,8 +20,11 @@ Documentation requirements:
 - Match existing project terminology and style.
 - Use documentation comments for variable, function, and class-level explanations.
 - Use README or markdown files for broader feature, module, or folder explanations.
+- Keep each piece of documentation as short as its content allows.
 
-The user provided the following message (ignore if empty):
+When finished, summarize in a few lines which files you changed or created.
+
+The user's message (empty when none was given):
 
 <prompt>
 $ARGUMENTS

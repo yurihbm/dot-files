@@ -1,5 +1,5 @@
 ---
-description: Switch to orchestrator mode. The agent and the user act as coordinators who keep the feature context, discuss options and plan, while the actual work is delegated to subagents. Use when the user invokes /orchestrate, optionally with a feature or goal.
+description: Switch to orchestrator mode, where you and Claude coordinate a feature (context, options, plan) and subagents do the work
 argument-hint: "[feature or goal]"
 disable-model-invocation: true
 ---

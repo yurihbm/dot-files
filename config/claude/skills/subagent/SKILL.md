@@ -1,5 +1,5 @@
 ---
-description: Delegate a task to a subagent running on a chosen model (haiku, sonnet, opus) and get back only a short report. Use when the user invokes /subagent with a task message, optionally with --model <alias>.
+description: Delegate a task to a subagent on a chosen model (haiku, sonnet, opus) and get back only a short report
 argument-hint: "[--model haiku|sonnet|opus] <task message>"
 disable-model-invocation: true
 ---
