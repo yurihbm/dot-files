@@ -1,6 +1,6 @@
 # Global Agent Guidelines
 
-Rules apply to every agent and every response. Follow all of them unconditionally.
+These guidelines apply to every agent and every response.
 
 ## Test-Driven Development
 
