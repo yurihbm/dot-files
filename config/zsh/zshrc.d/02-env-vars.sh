@@ -11,6 +11,7 @@ export GOPATH="$HOME/.local/share/go"
 # ========== Docker Config ==========
 
 export DOCKER_CONFIG="$HOME/.config/docker"
+export DOCKER_HOST="unix://$HOME/.orbstack/run/docker.sock"
 
 # ========== NPM Config ==========
 
