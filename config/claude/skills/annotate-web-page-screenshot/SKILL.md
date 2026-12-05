@@ -1,152 +1,137 @@
 ---
 name: annotate-web-page-screenshot
-description: Capture an annotated screenshot of a web page (boxes, labels, arrows pointing at specific elements) using the Playwright MCP browser tools — no image library or OS-level screenshot tool needed. Use when the user asks for "proof of work" on a UI change, a visual bug report, a design/QA callout, a before/after comparison, or wants specific elements on a page marked up and explained. Requires the Playwright MCP server (mcp__playwright__* tools) to be connected.
+description: Captures an annotated screenshot of a web page (numbered boxes, arrows and a legend on specific elements) with a fixed visual style, so every image looks the same. Use when the user asks for "proof of work" on a UI change, a visual bug report, a design/QA callout, a before/after comparison, or wants elements on a page marked up and explained.
+allowed-tools: mcp__playwright__browser_navigate mcp__playwright__browser_resize mcp__playwright__browser_snapshot mcp__playwright__browser_evaluate mcp__playwright__browser_take_screenshot mcp__playwright__browser_wait_for
 ---
 
-# Annotate Web Page Screenshot with Playwright MCP
+# Annotate Web Page Screenshot
 
-Skill to capture a screenshot of a web page and annotate it with boxes, labels, and arrows.
+Requires the Playwright MCP server (`mcp__playwright__*` tools).
 
-## When to Use This
+Annotations are DOM elements that `scripts/annotate.js` (in this skill's
+directory) injects into the live page, then `browser_take_screenshot` captures.
+Colors, sizes and placement live in that script: pass items to `apply` and leave
+the visuals to it. Consistency across screenshots is the point.
 
-Reach for this whenever the ask is visual and needs a marked-up image, not just a
-plain screenshot:
+A plain `browser_take_screenshot` is enough when an unannotated image answers the ask.
 
-- "Show me proof this works" / "screenshot the fix" — after making a UI change.
-- "Take a screenshot and point out X" / "annotate this" / "mark up the issue."
-- Reporting a visual bug: layout break, wrong copy, missing empty state, misaligned
-  element — anything better shown than described.
-- Before/after comparisons for a UI change.
-- Design or accessibility review notes tied to specific page regions.
+## Choose the capture mode
 
-Use a plain `browser_take_screenshot` instead when an unannotated screenshot
-already answers the ask, or when the user wants to draw the annotations themselves
-interactively.
+Viewport is the default. Use full page when the change spans the document.
 
-## Why This Approach
+| Situation | Mode |
+| --- | --- |
+| A component, state, bug, modal, dialog, toast or dropdown | viewport, scrolled to it |
+| All targets fit in one screen | viewport |
+| Layout or flow across the whole page, and the page is under about 3 screens tall | full page |
+| Targets spread beyond the first screen of a taller page | several viewport shots, one per region |
+| Content scrolls inside an `overflow: auto` container (app shell) | viewport, scrolling the container; full page equals the viewport here |
+| Fixed or sticky header or footer is part of the change | viewport |
+| Lazy-loaded or infinite-scroll content | viewport, or scroll through the page first, then full page |
 
-The `mcp__playwright__*` tool surface has no dedicated "highlight" or "annotate"
-tool. It has:
-
-- `browser_navigate`, `browser_snapshot`, `browser_take_screenshot` — navigation and
-  capture.
-- `browser_evaluate` — run JS in the page and return a value.
-- `browser_run_code_unsafe` — run a Playwright script against `page` directly.
-
-So annotation means injecting real DOM elements into the live page (styled
-`div`s for boxes/labels, or an SVG overlay for arrows) via `browser_evaluate`, then
-capturing the result with `browser_take_screenshot`. This needs no image-editing
-library (Pillow, sharp, etc.) or install step — it works anywhere the MCP server is
-already connected, and it's more accurate than annotating a static PNG after the
-fact because you have live element geometry to anchor on.
+Viewport size is 1280×800; use 390×844 when the change is about a mobile
+breakpoint. Keep size, mode and scroll position identical across a before/after
+pair.
 
 ## Workflow
 
-1. Navigate to the page with `browser_navigate` (or drive the page into the
-   target state first via clicks/fills).
-2. Get exact element geometry from the accessibility tree or the DOM. Call
-   `browser_snapshot({boxes: true})` to get each element's bounding box directly,
-   or resolve a specific box with `browser_evaluate` against a CSS
-   selector/`querySelector`. This is faster and more accurate than guessing
-   coordinates from a screenshot image.
-3. Inject the overlay with one `browser_evaluate` call: append absolutely
-   positioned `div`s (outline boxes, filled label chips) or an `<svg>` layer
-   (arrows/lines) directly to `document.body`. Use a helper function per shape so
-   one call can drop multiple annotations. See snippet below.
-4. Screenshot with `browser_take_screenshot({fullPage: true, filename:
-   "<descriptive-name>.png"})`. Use `fullPage: true` unless the target region is
-   guaranteed to be in the initial viewport.
-5. Read the result back (`Read` tool on the saved PNG) to verify placement
-   before handing it to the user — labels can overlap or run off-screen; check and
-   re-run step 3 with adjusted positions if so.
-6. Overlays vanish on next navigation/reload automatically since they're
-   injected, not persisted, so no explicit cleanup is needed. When taking multiple
-   screenshots of the *same* loaded page state without navigating between them,
-   remove old overlays first (see snippet).
+1. `browser_resize`, then `browser_navigate` and drive the page into the target
+   state. After HMR or an animation, `browser_wait_for` until the page settles.
+   Apply only to a settled page (frameworks that hydrate `document` can warn about
+   extra nodes).
+2. Find selectors for the targets: `#id` or `[data-testid=...]`.
+   `browser_snapshot({boxes: true})` shows element positions when needed.
+3. Scroll the target into view for a viewport shot.
+4. `Read` `scripts/annotate.js` and pass its contents verbatim as the `function`
+   of one `browser_evaluate` call. It installs `window.__annotate`. Repeat after
+   every navigation or reload.
+5. Call `browser_evaluate` with `() => window.__annotate.apply(items, options)`:
 
-## Reusable Injection Snippet
+   ```js
+   () => window.__annotate.apply([
+     { selector: "#cta", kind: "error", text: "Label is cut off", arrow: true },
+     { selector: ".price", kind: "success", text: "Price renders correctly" },
+     { selector: ".row", nth: 2, kind: "warning", text: "Misaligned" },
+   ], { legend: "auto" })
+   ```
 
-Pass this as the `function` argument to `browser_evaluate`. It defines `box()` for
-outline rectangles and `label()` for filled text chips, keyed off a consistent
-color convention: red = bug/error, orange = warning/needs-attention, green =
-confirms something works, blue = neutral/informational note.
+   Item fields: `selector`, `kind` (`error` | `warning` | `success` | `info`),
+   `text` (one short sentence in the user's language), `nth` (0-based match
+   index, default 0), `arrow` (small targets such as icons). Keep to about 6
+   annotations per image. A new `apply` replaces the previous annotations.
 
-```js
-() => {
-  // Remove any previous annotation layer before adding a new one.
-  document.getElementById("__annotations")?.remove();
+   Legend option: `"auto"` (default), `"bottom"` or `"top"` places it inside the
+   viewport; `"page"` places it below the document, for full page shots; `false`
+   omits it.
+6. Read the returned report and fix what it flags, then `apply` again:
+   - `skipped`: selectors that were invalid, missing, hidden or outside the document.
+   - `warnings`: unknown kinds; targets that are fixed/sticky (keep the scroll
+     unchanged until the screenshot), clipped by a scrolling ancestor (scroll it
+     into view), or covered by another element such as a sticky header.
+   - `overlaps`: annotation pairs whose badge sits on another annotation. Split
+     the items across two screenshots, or give one an `arrow`.
+   - `legendAt` and `legendCovers`: where the legend landed and which annotation
+     numbers it hides. When `legendCovers` is not empty, take a second screenshot
+     with the legend forced to the other spot (`"top"` after `"bottom"` or the
+     reverse), so every hidden element shows up in one of the images.
+     `legendAt: null` means nothing was in the viewport.
+7. `browser_take_screenshot({scale: "css", filename})`, adding `fullPage: true`
+   for the `"page"` legend. Then `Read` the PNG and check that nothing is cut off
+   or unreadable.
+8. Clean up, even if an earlier step failed: `browser_evaluate` with
+   `() => window.__annotate?.cleanup()`. The result must be
+   `{hostLeft: false, globalLeft: false}`. Do this before every navigation or
+   state change in the app: a single-page app can change route without a reload,
+   and the app's own observers or HMR can react to the extra node.
 
-  const layer = document.createElement("div");
-  layer.id = "__annotations";
-  layer.style.position = "absolute";
-  layer.style.top = "0";
-  layer.style.left = "0";
-  layer.style.zIndex = "999999";
-  layer.style.pointerEvents = "none";
-  document.body.appendChild(layer);
+The skill touches no app element: the only footprint is the `<x-annotations>`
+node on `<html>` and `window.__annotate`, both removed by `cleanup()`.
 
-  // rect: DOMRect from element.getBoundingClientRect().
-  // Absolute-positioned elements are document-relative, but
-  // getBoundingClientRect() is viewport-relative — add scroll offsets
-  // so placement is correct even if the page is scrolled.
-  const docX = (rect) => rect.left + window.scrollX;
-  const docY = (rect) => rect.top + window.scrollY;
+## Before / after
 
-  function box(rect, color = "#dc2626", padding = 4) {
-    const el = document.createElement("div");
-    el.style.position = "absolute";
-    el.style.left = docX(rect) - padding + "px";
-    el.style.top = docY(rect) - padding + "px";
-    el.style.width = rect.width + padding * 2 + "px";
-    el.style.height = rect.height + padding * 2 + "px";
-    el.style.border = `3px solid ${color}`;
-    el.style.boxSizing = "border-box";
-    layer.appendChild(el);
-  }
+Pick the first row that fits:
 
-  function label(x, y, text, color = "#dc2626") {
-    const el = document.createElement("div");
-    el.textContent = text;
-    el.style.position = "absolute";
-    el.style.left = x + "px";
-    el.style.top = y + "px";
-    el.style.background = color;
-    el.style.color = "white";
-    el.style.font = "bold 14px Arial, sans-serif";
-    el.style.padding = "4px 8px";
-    el.style.borderRadius = "3px";
-    el.style.maxWidth = "360px";
-    layer.appendChild(el);
-  }
+1. Code not changed yet: capture the "before" first, then make the change.
+2. Uncommitted changes: `git stash push -u`, wait for HMR, capture "before",
+   `git stash pop`, check `git status` and `git stash list`, capture "after".
+3. Committed changes (clean tree): `git switch --detach $(git merge-base HEAD
+   origin/main)`, capture "before", `git switch -`, capture "after". The
+   merge-base keeps unrelated changes from the base branch out of the "before".
+   Uncommitted changes as well: stash first.
+4. None of these fits (dependency or config changes that need a server restart,
+   ignored files such as `.env`, a conflict on `stash pop`): add a `git worktree`
+   for the merge-base in a temporary directory, run a second dev server on
+   another port, capture both, then `git worktree remove` it and confirm with
+   `git worktree list`.
 
-  // Example: annotate a specific element found by selector.
-  const el = document.querySelector("h1, h2");
-  if (el) {
-    const r = el.getBoundingClientRect();
-    box(r, "#dc2626");
-    label(docX(r), docY(r) + r.height + 8, "Describe the issue here", "#dc2626");
-  }
-}
-```
+Annotate "before" with `error`/`warning` and "after" with `success`.
 
-For an arrow pointing at a small/off-heading element (e.g. an icon button), append
-an `<svg>` with a `<line>` or `<path>` plus a `marker-end` arrowhead to `layer`
-instead of a box — boxes work best for regions, arrows for pinpoint targets.
+## Conventions
+
+| kind | use for |
+| --- | --- |
+| `error` | bug, wrong output, broken layout |
+| `warning` | needs attention, risky, questionable |
+| `success` | confirms something works |
+| `info` | neutral note, context |
+
+Each annotation is a numbered badge on a colored box with a glyph and the kind
+name in the legend, so meaning never rests on color alone. List items in reading
+order (top to bottom) to get matching numbers.
+
+File names: `<feature>-<before|after|annotated>[-top|-bottom].png`, saved under
+`.playwright-mcp/` or the workspace (the MCP server rejects other paths). To put
+the images in a PR or issue, use the gh-file-attach skill.
 
 ## Gotchas
 
-- Scroll offset. `getBoundingClientRect()` is viewport-relative;
-  `position: absolute` overlays are document-relative. Always add `window.scrollX`
-  / `window.scrollY` (as in the snippet) or your boxes will drift once the page is
-  scrolled or the screenshot is full-page.
-- Label collisions. Labels placed directly below a tight bounding box can
-  overlap a neighboring box. Read the screenshot back and nudge coordinates to
-  keep the result legible.
-- z-index. Set it high (`999999`) so overlays sit above page content, including
-  sticky headers/modals.
-- `pointerEvents: none` on the overlay layer keeps injected elements click-through,
-  preserving future interactions if you keep driving the page afterward.
-- File hygiene. Screenshots typically land in the repo root or a
-  `.playwright-mcp/` output directory — use descriptive filenames, and check
-  whether the project's `.gitignore` already excludes them before leaving them
-  around; clean up ad-hoc screenshots once the user has what they need.
+- `file:` URLs are blocked by the Playwright MCP server; serve local pages over HTTP.
+- Overlays disappear on reload, so re-run step 4 after any navigation or reload.
+- Shadow DOM and iframe contents cannot be targeted; annotate the host element or
+  the `<iframe>` itself.
+- Right-to-left documents are untested.
+- Screenshots land in the repo or `.playwright-mcp/`. Check the project's
+  `.gitignore` before leaving them there.
+- Once the images have been uploaded (a GitHub PR or issue, cloud documentation,
+  or any other upload) and the upload is confirmed, delete the local PNGs the skill
+  created. Until then, keep them.
