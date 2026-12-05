@@ -1,4 +1,5 @@
 ---
+name: test
 description: Write unit tests for the uncommitted changes or given files, following the project's test framework and style
 argument-hint: "[file, symbol or feature]"
 model: sonnet

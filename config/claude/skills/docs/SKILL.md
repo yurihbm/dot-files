@@ -1,4 +1,5 @@
 ---
+name: docs
 description: Write or improve developer docs (doc comments, README, module docs) for a file, symbol or feature
 argument-hint: "[file, symbol or feature]"
 model: haiku

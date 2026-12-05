@@ -1,4 +1,5 @@
 ---
+name: explain
 description: Explain how a file, symbol or code path works (purpose, control flow, dependencies, edge cases)
 argument-hint: "[file, symbol or feature]"
 model: haiku

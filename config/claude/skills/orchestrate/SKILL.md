@@ -1,4 +1,5 @@
 ---
+name: orchestrate
 description: Switch to orchestrator mode, where you and Claude coordinate a feature (context, options, plan) and subagents do the work
 argument-hint: "[feature or goal]"
 disable-model-invocation: true

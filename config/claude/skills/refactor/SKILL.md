@@ -1,4 +1,5 @@
 ---
+name: refactor
 description: Propose 2-4 refactor options with trade-offs and a recommended next step; plans only, no edits
 argument-hint: "[file, symbol or feature]"
 allowed-tools: Read Grep Glob

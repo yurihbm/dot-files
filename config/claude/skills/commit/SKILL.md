@@ -1,4 +1,5 @@
 ---
+name: commit
 description: Commit the current changes with a concise message that matches the repo's style (never pushes)
 model: haiku
 disable-model-invocation: true
