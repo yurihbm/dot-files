@@ -5,4 +5,14 @@
 !settings.json
 
 !skills/
-!skills/**
+skills/*
+!skills/annotate-web-page-screenshot/
+!skills/annotate-web-page-screenshot/**
+!skills/commit/
+!skills/docs/
+!skills/explain/
+!skills/gh-file-attach/
+!skills/orchestrate/
+!skills/refactor/
+!skills/subagent/
+!skills/test/
