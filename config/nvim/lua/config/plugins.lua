@@ -3,7 +3,9 @@ local gh = function(x)
 end
 
 vim.pack.add({
+	gh("f-person/auto-dark-mode.nvim"),
 	gh("nyoom-engineering/oxocarbon.nvim"),
+	{ src = gh("catppuccin/nvim"), name = "catppuccin" },
 	gh("folke/lazydev.nvim"),
 	gh("christoomey/vim-tmux-navigator"),
 	gh("b0o/schemastore.nvim"),
@@ -23,7 +25,7 @@ vim.pack.add({
 	gh("3rd/image.nvim"),
 })
 
-require("plugins.oxocarbon")
+require("plugins.theme")
 require("plugins.lsp")
 require("plugins.treesitter")
 require("plugins.conform")
